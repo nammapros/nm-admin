@@ -20,8 +20,8 @@ export function AdminBrand({
       <div className="relative h-9 w-44">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/images/admin-logo.png"
-          alt="NammaPros - Your Home. Our Expertise."
+          src={dark ? "/images/admin-logo-white.svg" : "/images/admin-logo.svg"}
+          alt="NammaPros Admin"
           className="h-full w-auto object-contain object-left"
         />
       </div>
