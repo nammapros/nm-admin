@@ -127,6 +127,7 @@ const views: Record<string, View> = {
     fields: [
       { key: "name", label: "Area name", required: true },
       { key: "postal_code", label: "PIN code", required: true },
+      { key: "operational_capacity", label: "Service capacity", type: "number" },
     ],
   },
   "/website/blog": {
@@ -475,7 +476,7 @@ export default function Portal() {
         .slice(0, 6)
         .map((k) => ({
           key: k,
-          header: title(k),
+          header: path === "/zones" && k === "operational_capacity" ? "Service capacity" : title(k),
           render: (row: Row) => {
             if (k === "status") return <AdminStatusBadge status={String(row[k])} />;
             return <span className="font-medium">{display(row[k], k)}</span>;
@@ -585,7 +586,7 @@ export default function Portal() {
                         setShowForm(true);
                       }}
                     >
-                      <Plus className="h-4 w-4" /> Add {config.title.toLowerCase()}
+                      <Plus className="h-4 w-4" /> {path === "/zones" ? "Add serviceable PIN code" : `Add ${config.title.toLowerCase()}`}
                     </button>
                   )}
                   {path === "/leads" && (
@@ -875,7 +876,7 @@ export default function Portal() {
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
               <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
                 <div className="mb-4 flex items-center justify-between border-b border-slate-200 pb-3">
-                  <h2 className="text-lg font-bold text-slate-900">{editing ? "Edit" : "Add"} {config.title}</h2>
+                  <h2 className="text-lg font-bold text-slate-900">{path === "/zones" ? editing ? "Edit serviceable PIN code" : "Add serviceable PIN code" : `${editing ? "Edit" : "Add"} ${config.title}`}</h2>
                   <button onClick={() => setShowForm(false)} className="text-slate-400 hover:text-slate-600 text-lg font-bold">×</button>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -921,11 +922,20 @@ export default function Portal() {
                         <input
                           type={field.type ?? "text"}
                           required={field.required}
+                          inputMode={field.key === "postal_code" && path === "/zones" ? "numeric" : undefined}
+                          maxLength={field.key === "postal_code" && path === "/zones" ? 6 : undefined}
+                          pattern={field.key === "postal_code" && path === "/zones" ? "[0-9]{6}" : undefined}
+                          min={field.key === "operational_capacity" ? 0 : undefined}
+                          max={field.key === "operational_capacity" ? 65535 : undefined}
+                          step={field.key === "operational_capacity" ? 1 : undefined}
                           disabled={Boolean(editing && path === "/pricing" && ["package_id", "zone_id"].includes(field.key))}
                           value={String(form[field.key] ?? "")}
                           onChange={(e) => setForm({ ...form, [field.key]: e.target.value })}
                           className="w-full rounded-lg border border-slate-300 p-2 text-sm outline-none focus:border-teal-700 disabled:bg-slate-100 disabled:text-slate-500"
                         />
+                      )}
+                      {field.key === "operational_capacity" && (
+                        <p className="mt-1 text-xs text-slate-500">For staff planning in this PIN code. 0 means not set; bookings remain unlimited.</p>
                       )}
                     </div>
                   ))}
