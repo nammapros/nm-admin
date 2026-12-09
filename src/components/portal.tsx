@@ -125,9 +125,12 @@ const views: Record<string, View> = {
     title: "Service Areas (Zones)",
     endpoint: "/admin/zones/",
     fields: [
+      { key: "city_name", label: "City name", required: true },
       { key: "name", label: "Area name", required: true },
       { key: "postal_code", label: "PIN code", required: true },
+      { key: "state", label: "State" },
       { key: "operational_capacity", label: "Service capacity", type: "number" },
+      { key: "is_active", label: "Active", type: "checkbox" },
     ],
   },
   "/website/blog": {
@@ -434,6 +437,10 @@ export default function Portal() {
       for (const field of config.fields) {
         if (editing && path === "/pricing" && ["package_id", "zone_id"].includes(field.key)) continue;
         const value = form[field.key];
+        if (field.required && (value === undefined || String(value).trim() === "")) {
+          setError(`${field.label ?? title(field.key)} is required.`);
+          return;
+        }
         if (value === undefined || value === "") continue;
         body[field.key] =
           field.type === "number"
@@ -455,7 +462,7 @@ export default function Portal() {
   // Convert row data into standard typed columns for AdminDataTable
   const hiddenKeys = new Set([
     "id", "user_id", "customer_id", "booking_id", "service_id", "category_id",
-    "package_id", "zone_id", "technician_id", "payment_id", "settlement_id",
+    "package_id", "city_id", "zone_id", "technician_id", "payment_id", "settlement_id",
     "adjustment_id", "earning_id", "lead_id", "ticket_id", "assigned_to",
     "assigned_to_id", "actor_id", "images", "entries", "summary", "requirements", "working_hours",
     "content", "excerpt", "meta_description", "cover_image_url",
@@ -513,12 +520,27 @@ export default function Portal() {
             <button
               onClick={() => {
                 setEditing(row);
-                setForm(row);
+                setForm(path === "/zones" ? { ...row, city_name: row.city ?? row.city_name ?? "" } : row);
                 setShowForm(true);
               }}
               className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
             >
               Edit
+            </button>
+          )}
+          {path === "/zones" && row.id && can("MANAGE_SERVICES") && (
+            <button
+              onClick={() =>
+                void action(
+                  `/admin/zones/${row.id}/`,
+                  "DELETE",
+                  undefined,
+                  `Delete service area "${String(row.name ?? "")} (${String(row.postal_code ?? "")})"?`
+                )
+              }
+              className="rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 hover:bg-red-100 transition"
+            >
+              Delete
             </button>
           )}
           {path === "/notifications" && row.id && (
@@ -585,7 +607,7 @@ export default function Portal() {
                       className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-teal-800 transition"
                       onClick={() => {
                         setEditing(null);
-                        setForm({});
+                        setForm(path === "/zones" ? { state: "Tamil Nadu", is_active: true } : {});
                         setShowForm(true);
                       }}
                     >
