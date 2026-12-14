@@ -3,6 +3,7 @@
 import React, { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
+  Wallet,
   Download,
   Eye,
   FileText,
@@ -24,6 +25,7 @@ import { AdminErrorState } from "./admin/admin-error-state";
 import { AdminPageHeader } from "./admin/admin-page-header";
 import { AdminPagination } from "./admin/admin-pagination";
 import { AdminStatusBadge } from "./admin/admin-status-badge";
+import { AdminPartnerWallet } from "./admin-partner-wallet";
 
 type SupportedService = {
   id: string;
@@ -143,12 +145,14 @@ const tabs = [
   { id: "locations", label: "Locations", icon: MapPin },
   { id: "users", label: "Users", icon: UsersRound },
   { id: "reviews", label: "Reviews", icon: Star },
+  { id: "wallet", label: "Wallet", icon: Wallet },
   { id: "documents", label: "Documents", icon: FileText },
 ] as const;
 
 type WorkspaceTab = (typeof tabs)[number]["id"];
 const inputClass =
   "h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-[13px] text-slate-900 shadow-none outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-300/30";
+const walletCurrency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
 
 function resolveUrl(pathOrUrl?: string) {
   if (!pathOrUrl) return "";
@@ -158,7 +162,7 @@ function resolveUrl(pathOrUrl?: string) {
   return pathOrUrl.startsWith("/") ? `${base}${pathOrUrl}` : `${base}/${pathOrUrl}`;
 }
 
-export function AdminTechniciansDirectory({ canEdit }: { canEdit: boolean }) {
+export function AdminTechniciansDirectory({ canEdit, canViewWallet }: { canEdit: boolean; canViewWallet: boolean }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [count, setCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -263,6 +267,11 @@ export function AdminTechniciansDirectory({ canEdit }: { canEdit: boolean }) {
         );
       },
     },
+    ...(canViewWallet ? [{
+      key: "wallet",
+      header: "Wallet",
+      render: (t: Row) => <span className="font-semibold tabular-nums text-slate-900">{walletCurrency.format(Number(t.wallet_balance_paise ?? 0) / 100)}</span>,
+    }] : []),
     {
       key: "status",
       header: "Status",
@@ -425,7 +434,7 @@ export function AdminTechniciansDirectory({ canEdit }: { canEdit: boolean }) {
   );
 }
 
-export function AdminTechnicianWorkspace({ technicianId, canEdit }: { technicianId: string; canEdit: boolean }) {
+export function AdminTechnicianWorkspace({ technicianId, canEdit, canViewWallet, canAdjustWallet }: { technicianId: string; canEdit: boolean; canViewWallet: boolean; canAdjustWallet: boolean }) {
   const [data, setData] = useState<TechnicianDetail | null>(null);
   const [tab, setTab] = useState<WorkspaceTab>("profile");
   const [editing, setEditing] = useState(false);
@@ -754,6 +763,7 @@ export function AdminTechnicianWorkspace({ technicianId, canEdit }: { technician
     locations: "Company Locations",
     users: "Company Users",
     reviews: "Reviews",
+    wallet: "Partner Wallet",
     documents: "Document List",
   }[tab];
 
@@ -778,7 +788,7 @@ export function AdminTechnicianWorkspace({ technicianId, canEdit }: { technician
           </div>
 
           <nav aria-label="Technician workspace sections" className="grid">
-            {tabs.map(({ id: tabId, label, icon: Icon }) => (
+            {tabs.filter(({ id }) => id !== "wallet" || canViewWallet).map(({ id: tabId, label, icon: Icon }) => (
               <a
                 key={tabId}
                 href={`#${tabId}`}
@@ -826,6 +836,10 @@ export function AdminTechnicianWorkspace({ technicianId, canEdit }: { technician
 
             {error && <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-800">{error}</div>}
             {notice && <div className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">{notice}</div>}
+
+            {tab === "wallet" && canViewWallet && (
+              <AdminPartnerWallet technicianId={technicianId} partnerName={data.display_name} canAdjust={canAdjustWallet} />
+            )}
 
             {tab === "profile" && !editing && (
               <section aria-labelledby="app-login-heading" className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">

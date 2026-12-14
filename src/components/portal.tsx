@@ -711,9 +711,9 @@ export default function Portal() {
           {path === "/technicians/verification" && <Verification />}
 
           {/* Technicians Directory & 6-Tab Workspace */}
-          {path === "/technicians" && <AdminTechniciansDirectory canEdit={can("MANAGE_TECHNICIANS")} />}
+          {path === "/technicians" && <AdminTechniciansDirectory canEdit={can("MANAGE_TECHNICIANS")} canViewWallet={can("VIEW_FINANCE")} />}
           {detailMatch?.[1] === "technicians" && (
-            <AdminTechnicianWorkspace technicianId={detailMatch[2]} canEdit={can("MANAGE_TECHNICIANS")} />
+            <AdminTechnicianWorkspace technicianId={detailMatch[2]} canEdit={can("MANAGE_TECHNICIANS")} canViewWallet={can("VIEW_FINANCE")} canAdjustWallet={can("APPROVE_REFUNDS")} />
           )}
 
           {/* Create Lead Screen */}
