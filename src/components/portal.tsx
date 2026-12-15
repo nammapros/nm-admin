@@ -596,10 +596,10 @@ export default function Portal() {
         {/* Workspace Container */}
         <main className="min-w-0 max-w-full flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {/* Header (hidden when inside full-bleed PurpleSquad workspaces that render their own headers) */}
-          {detailMatch?.[1] !== "technicians" && path !== "/leads/create" && !/^\/leads\/[^/]+$/.test(path) && !isServicesSection && (
+          {detailMatch?.[1] !== "technicians" && path !== "/leads/create" && (path === "/leads/cart" || !/^\/leads\/[^/]+$/.test(path)) && !isServicesSection && (
             <AdminPageHeader
-              title={path === "/technicians/verification" ? "Partner KYC" : config?.title ?? (path === "/dashboard" ? "Dashboard" : title(path.replace(/^\//, "").replace(/\//g, " · ")))}
-              description={path === "/technicians/verification" ? "Review documents, skills and service areas before approving a partner." : "Real-time operational metrics, assignments, and records from NammaPros API"}
+              title={path === "/leads/cart" ? "Cart Leads" : path === "/technicians/verification" ? "Partner KYC" : config?.title ?? (path === "/dashboard" ? "Dashboard" : title(path.replace(/^\//, "").replace(/\//g, " · ")))}
+              description={path === "/leads/cart" ? "Signed-in customers with services still in their carts." : path === "/technicians/verification" ? "Review documents, skills and service areas before approving a partner." : "Real-time operational metrics, assignments, and records from NammaPros API"}
               action={
                 <div className="flex items-center gap-2">
                   {config?.fields && can("MANAGE_SERVICES") && (
@@ -727,7 +727,8 @@ export default function Portal() {
           {/* Leads Screens */}
           {(path === "/leads" || /^\/leads\/[^/]+$/.test(path)) && path !== "/leads/create" && (
             <AdminLeads
-              id={path === "/leads" ? undefined : path.split("/")[2]}
+              id={path === "/leads" || path === "/leads/cart" ? undefined : path.split("/")[2]}
+              cartOnly={path === "/leads/cart"}
               canEdit={me.roles.some((r) => ["SUPER_ADMIN", "OPERATIONS_MANAGER", "DISPATCH_OPERATOR", "SUPPORT_AGENT"].includes(r))}
             />
           )}

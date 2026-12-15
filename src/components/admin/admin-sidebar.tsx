@@ -18,6 +18,7 @@ import {
   Plus,
   Settings,
   Shield,
+  ShoppingCart,
   SlidersHorizontal,
   Star,
   Users,
@@ -44,6 +45,7 @@ export const adminNavigationSections: NavSection[] = [
     items: [
       { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
       { label: "Leads", href: "/leads", icon: ClipboardList },
+      { label: "Cart Leads", href: "/leads/cart", icon: ShoppingCart, child: true },
       { label: "Create Lead", href: "/leads/create", icon: Plus, child: true },
       { label: "Customers", href: "/customers", icon: Users },
       { label: "Bookings", href: "/bookings", icon: CalendarCheck },

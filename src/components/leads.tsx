@@ -38,6 +38,7 @@ type Lead = {
   address?: string;
   landmark?: string;
   source: string;
+  cart_services?: Array<{ name: string; quantity: number }>;
   status: string;
   priority: string;
   urgency?: string;
@@ -78,17 +79,19 @@ type Summary = {
 export default function AdminLeads({
   id,
   canEdit,
+  cartOnly = false,
 }: {
   id?: string;
   canEdit: boolean;
+  cartOnly?: boolean;
 }) {
   if (id) {
     return <AdminLeadDetailWorkspace leadId={id} canEdit={canEdit} />;
   }
-  return <AdminLeadsList />;
+  return <AdminLeadsList cartOnly={cartOnly} />;
 }
 
-function AdminLeadsList() {
+function AdminLeadsList({ cartOnly }: { cartOnly: boolean }) {
   const id = "";
   const canEdit = true;
   const [list, setList] = useState<{ count: number; results: Lead[] }>({
@@ -130,6 +133,7 @@ function AdminLeadsList() {
         setEditNotes(leadData.internal_notes || "");
       } else {
         const params = new URLSearchParams({ page: String(page) });
+        if (cartOnly) params.set("cart_only", "1");
         if (q) params.set("q", q);
         if (status) params.set("status", status);
         if (priority) params.set("priority", priority);
@@ -137,7 +141,7 @@ function AdminLeadsList() {
 
         const [rows, metrics] = await Promise.all([
           api<{ count: number; results: Lead[] }>(`/operations/leads/?${params}`),
-          api<Summary>("/operations/leads/summary/").catch(() => null),
+          cartOnly ? Promise.resolve(null) : api<Summary>("/operations/leads/summary/").catch(() => null),
         ]);
         setList(rows);
         if (metrics) setSummary(metrics);
@@ -155,7 +159,7 @@ function AdminLeadsList() {
       const interval = setInterval(reload, 30000);
       return () => clearInterval(interval);
     }
-  }, [id, page, q, status, priority, source]);
+  }, [id, page, q, status, priority, source, cartOnly]);
 
   const handleSaveLead = async () => {
     if (!id) return;
@@ -250,7 +254,9 @@ function AdminLeadsList() {
         header: "Service & Area",
         render: (l) => (
           <div>
-            <span className="font-medium text-slate-900">{l.service || "Unassigned Service"}</span>
+            <span className="font-medium text-slate-900">{l.cart_services?.length
+              ? l.cart_services.map((item) => `${item.name}${item.quantity > 1 ? ` × ${item.quantity}` : ""}`).join(", ")
+              : l.service || "Unassigned Service"}</span>
             <span className="block text-xs text-slate-500">
               {[l.area, l.city].filter(Boolean).join(", ") || "Location not given"}
             </span>
@@ -318,7 +324,7 @@ function AdminLeadsList() {
     return (
       <div className="space-y-6">
         {/* Metric Cards Banner */}
-        {summary && (
+        {!cartOnly && summary && (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
             <AdminMetricCard icon={Users} label="Total Leads" value={String(summary.total)} />
             <AdminMetricCard icon={Sparkles} label="New Leads" value={String(summary.new)} />
@@ -387,7 +393,7 @@ function AdminLeadsList() {
                 ))}
               </select>
 
-              <select
+              {!cartOnly && <select
                 value={source}
                 onChange={(e) => {
                   setSource(e.target.value);
@@ -409,7 +415,7 @@ function AdminLeadsList() {
                     {s}
                   </option>
                 ))}
-              </select>
+              </select>}
 
               {(q || status || priority || source) && (
                 <button
@@ -446,8 +452,8 @@ function AdminLeadsList() {
               rows={list.results}
               getRowKey={(l) => l.id}
               emptyIcon={Users}
-              emptyTitle="No leads found"
-              emptyMessage="Customer enquiries and pre-payment leads will appear here."
+              emptyTitle={cartOnly ? "No active cart leads" : "No leads found"}
+              emptyMessage={cartOnly ? "Signed-in customers with services in their carts will appear here." : "Customer enquiries and pre-payment leads will appear here."}
             />
 
             <AdminPagination
