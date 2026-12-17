@@ -50,7 +50,7 @@ export function PartnerRequestsManager() {
 
   const item = (partner: PartnerRequest, kind: "skill" | "zone", id: string, label: string, sub: string) => (
     <li key={`${kind}:${id}`} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 px-3 py-2">
-      <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${kind === "skill" ? "bg-violet-100 text-violet-800" : "bg-sky-100 text-sky-800"}`}>
+      <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${kind === "skill" ? "bg-violet-600 text-white" : "bg-sky-600 text-white"}`}>
         {kind === "skill" ? "Service" : "Area"}
       </span>
       <span className="font-semibold text-slate-900">{label}</span>
