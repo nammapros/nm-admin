@@ -53,6 +53,7 @@ export const adminNavigationSections: NavSection[] = [
       { label: "Payments", href: "/finance/payments", icon: CreditCard },
       { label: "Technicians", href: "/technicians", icon: Wrench },
       { label: "Partner KYC", href: "/technicians/verification", icon: Shield, child: true },
+      { label: "Partner Requests", href: "/technicians/requests", icon: ListChecks, child: true },
       { label: "Assignments", href: "/assignments", icon: ListChecks },
       { label: "Service Areas", href: "/zones", icon: MapPin },
       { label: "Scheduling", href: "/scheduling", icon: CalendarCheck },

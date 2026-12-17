@@ -40,6 +40,7 @@ import { AdminEmptyState } from "./admin/admin-empty-state";
 import { AdminBookingDrawer } from "./admin-booking-drawer";
 import { CouponsManager } from "./admin-coupons";
 import { DataRequestsManager } from "./admin-data-requests";
+import { PartnerRequestsManager } from "./admin-partner-requests";
 import { ChangePasswordDialog, RolePermissions, StaffManager } from "./staff-manager";
 import { AdminLoginPage } from "./admin-login-page";
 
@@ -273,7 +274,7 @@ export default function Portal() {
   }, [me, refresh]);
 
   // Partner KYC is a dedicated route, not a technician profile ID.
-  const detailMatch = path === "/technicians/verification"
+  const detailMatch = path === "/technicians/verification" || path === "/technicians/requests"
     ? null
     : path.match(/^\/(bookings|customers|technicians|work-orders)\/([^/]+)$/);
   const listPath = detailMatch ? `/${detailMatch[1]}` : path;
@@ -325,7 +326,7 @@ export default function Portal() {
     if (
       !me ||
       !resource ||
-      ["/technicians/verification", "/technicians", "/leads/create", "/reviews", "/faqs", "/website/banners", "/website/offers", "/data-requests"].includes(path) ||
+      ["/technicians/verification", "/technicians", "/leads/create", "/reviews", "/faqs", "/website/banners", "/website/offers", "/data-requests", "/technicians/requests"].includes(path) ||
       isServicesSection ||
       detailMatch?.[1] === "technicians"
     ) {
@@ -425,7 +426,7 @@ export default function Portal() {
     );
   }
 
-  const isList = !!config && !detailMatch && !["/dashboard", "/reports", "/leads", "/leads/create", "/reviews", "/faqs", "/website/banners", "/website/carousel", "/website/offers", "/data-requests", "/services", "/services/categories", "/technicians", "/staff"].includes(path);
+  const isList = !!config && !detailMatch && !["/dashboard", "/reports", "/leads", "/leads/create", "/reviews", "/faqs", "/website/banners", "/website/carousel", "/website/offers", "/data-requests", "/technicians/requests", "/services", "/services/categories", "/technicians", "/staff"].includes(path);
   const list = pickRows(data);
   const metricSource = data && typeof data === "object" ? (data as Record<string, unknown>) : {};
   const metrics = path === "/dashboard" ? (metricSource.metrics as Record<string, unknown> | undefined) : undefined;
@@ -598,7 +599,7 @@ export default function Portal() {
           {/* Header (hidden when inside full-bleed PurpleSquad workspaces that render their own headers) */}
           {detailMatch?.[1] !== "technicians" && path !== "/leads/create" && (path === "/leads/cart" || !/^\/leads\/[^/]+$/.test(path)) && !isServicesSection && (
             <AdminPageHeader
-              title={path === "/leads/cart" ? "Cart Leads" : path === "/technicians/verification" ? "Partner KYC" : config?.title ?? (path === "/dashboard" ? "Dashboard" : title(path.replace(/^\//, "").replace(/\//g, " · ")))}
+              title={path === "/leads/cart" ? "Cart Leads" : path === "/technicians/verification" ? "Partner KYC" : path === "/technicians/requests" ? "Partner Requests" : config?.title ?? (path === "/dashboard" ? "Dashboard" : title(path.replace(/^\//, "").replace(/\//g, " · ")))}
               description={path === "/leads/cart" ? "Signed-in customers with services still in their carts." : path === "/technicians/verification" ? "Review documents, skills and service areas before approving a partner." : "Real-time operational metrics, assignments, and records from NammaPros API"}
               action={
                 <div className="flex items-center gap-2">
@@ -741,6 +742,9 @@ export default function Portal() {
 
           {/* Personal data deletion requests */}
           {path === "/data-requests" && <DataRequestsManager />}
+
+          {/* Partner requests for new services and work areas */}
+          {path === "/technicians/requests" && <PartnerRequestsManager />}
 
           {/* FAQs Publishing */}
           {path === "/faqs" && <FaqManager />}
