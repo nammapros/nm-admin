@@ -10,6 +10,7 @@ import {
   Droplets,
   ExternalLink,
   Eye,
+  EyeOff,
   FileText,
   Filter,
   Heading2,
@@ -777,6 +778,7 @@ export function AdminServicesScreen({
   const [search, setSearch] = useState("");
   const [showFilterRow, setShowFilterRow] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"" | "active" | "inactive">("");
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
 
   // Category View Mode: tiles (default) or list
   const [categoryViewMode, setCategoryViewMode] = useState<"tiles" | "list">("tiles");
@@ -857,6 +859,7 @@ export function AdminServicesScreen({
     setActiveServiceSlug(routeServiceSlug ?? "");
     setSearch("");
     setStatusFilter("");
+    setSelectedServiceIds([]);
     setShowFilterRow(false);
   }, [routeCategorySlug, routeServiceSlug]);
 
@@ -1246,17 +1249,35 @@ export function AdminServicesScreen({
   };
 
   const handleDeleteSubService = async (svc: AdminService) => {
-    if (!window.confirm(`Delete "${svc.name}"?`)) return;
+    if (!window.confirm(`Remove "${svc.name}" from the customer catalogue? Services with bookings or packages will be hidden and kept in admin records.`)) return;
     setBusy(true);
     setError("");
     try {
-      await api(`/admin/services/${svc.id}/`, "DELETE");
-      setNotice("Service deleted.");
+      const result = await api<{ archived?: boolean } | undefined>(`/admin/services/${svc.id}/`, "DELETE");
+      setNotice(result?.archived ? "Service hidden from customers. Its booking and pricing history was kept." : "Service deleted.");
       const catSlug = svc.category_slug || activeCategorySlug;
       navigateTo(catSlug ? `/services/${catSlug}` : "/services", catSlug, "");
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete service.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleServiceVisibility = async (ids: string[], isActive: boolean) => {
+    if (!ids.length) return;
+    if (!isActive && !window.confirm(`Hide ${ids.length} selected ${ids.length === 1 ? "service" : "services"} from customers?`)) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await api("/admin/services/visibility/", "POST", { service_ids: ids, is_active: isActive });
+      setServices((prev) => prev.map((service) => ids.includes(service.id) ? { ...service, is_active: isActive } : service));
+      setSelectedServiceIds([]);
+      setNotice(`${ids.length} ${ids.length === 1 ? "service" : "services"} ${isActive ? "shown to" : "hidden from"} customers.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update service visibility.");
     } finally {
       setBusy(false);
     }
@@ -1354,6 +1375,7 @@ export function AdminServicesScreen({
         return s.name.toLowerCase().includes(q) || s.slug.toLowerCase().includes(q);
       });
   }, [services, selectedCategory, search, statusFilter]);
+  const selectedVisibleIds = categorySubServices.filter((service) => selectedServiceIds.includes(service.id)).map((service) => service.id);
 
   if (loading && categories.length === 0) {
     return (
@@ -1454,7 +1476,7 @@ export function AdminServicesScreen({
                         onClick={() => void handleDeleteSubService(selectedService)}
                         className="rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-bold text-red-700 hover:bg-red-50 transition-colors"
                       >
-                        Delete
+                        Remove
                       </button>
                       <button
                         type="button"
@@ -2122,7 +2144,29 @@ export function AdminServicesScreen({
 
               {/* Services Section Toolbar */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#efede8] px-5 py-3.5">
-                <h2 className="text-sm font-bold text-slate-900">Services</h2>
+                <div className="flex flex-wrap items-center gap-3">
+                  {canEdit && categorySubServices.length > 0 && (
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                      <input type="checkbox" checked={selectedVisibleIds.length === categorySubServices.length}
+                        onChange={(event) => setSelectedServiceIds(event.target.checked ? categorySubServices.map((service) => service.id) : [])}
+                        aria-label="Select all displayed services" />
+                      Select all
+                    </label>
+                  )}
+                  <h2 className="text-sm font-bold text-slate-900">Services</h2>
+                  {canEdit && selectedVisibleIds.length > 0 && (
+                    <>
+                      <button type="button" disabled={busy} onClick={() => void handleServiceVisibility(selectedVisibleIds, false)}
+                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+                        Hide selected ({selectedVisibleIds.length})
+                      </button>
+                      <button type="button" disabled={busy} onClick={() => void handleServiceVisibility(selectedVisibleIds, true)}
+                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+                        Show selected
+                      </button>
+                    </>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={() => setShowFilterRow((v) => !v)}
@@ -2173,6 +2217,9 @@ export function AdminServicesScreen({
                         className="flex cursor-pointer items-center justify-between gap-4 px-5 py-3.5 transition hover:bg-[#faf9f6]"
                       >
                         <div className="flex min-w-0 items-center gap-3.5">
+                          {canEdit && <input type="checkbox" checked={selectedServiceIds.includes(svc.id)}
+                            onChange={(event) => setSelectedServiceIds((prev) => event.target.checked ? [...prev, svc.id] : prev.filter((id) => id !== svc.id))}
+                            onClick={(event) => event.stopPropagation()} aria-label={`Select ${svc.name}`} />}
                           <ServiceThumbPreview src={thumb} name={svc.name} />
                           <div className="min-w-0">
                             <p className="text-sm font-bold text-slate-900">{svc.name}</p>
@@ -2185,6 +2232,12 @@ export function AdminServicesScreen({
                         </div>
 
                         <div className="flex shrink-0 items-center gap-3">
+                          {canEdit && <button type="button" disabled={busy}
+                            onClick={(event) => { event.stopPropagation(); void handleServiceVisibility([svc.id], !svc.is_active); }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+                            {svc.is_active ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                            {svc.is_active ? "Hide" : "Show"}
+                          </button>}
                           <span
                             className={`rounded-full px-3 py-1 text-[11px] font-bold ${
                               svc.is_active
