@@ -10,11 +10,12 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
-  X,
 } from "lucide-react";
-import { api, base } from "../lib/api";
+import { api } from "../lib/api";
+import { fetchPartnerDocument, type PartnerDocumentFile } from "../lib/partner-documents";
 import { AdminErrorState } from "./admin/admin-error-state";
 import { AdminStatusBadge } from "./admin/admin-status-badge";
+import { PartnerDocumentPreview } from "./partner-document-preview";
 
 type Document = { id: string; kind: string; status: string };
 type Skill = { id: string; code: string; is_verified: boolean };
@@ -62,11 +63,7 @@ export default function Verification() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [preview, setPreview] = useState<{
-    url: string;
-    type: string;
-    name: string;
-  } | null>(null);
+  const [preview, setPreview] = useState<PartnerDocumentFile | null>(null);
   const loadSequence = useRef(0);
 
   const load = useCallback(async () => {
@@ -169,18 +166,7 @@ export default function Verification() {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(
-        `${base}/api/v1/technicians/admin/documents/${document.id}/`,
-        { credentials: "include", cache: "no-store" },
-      );
-      if (!response.ok)
-        throw new Error("Could not open this document. Please retry.");
-      const blob = await response.blob();
-      setPreview({
-        url: URL.createObjectURL(blob),
-        type: blob.type,
-        name: pretty(document.kind),
-      });
+      setPreview(await fetchPartnerDocument(document.id, pretty(document.kind)));
     } catch (caught) {
       setError(
         caught instanceof Error
@@ -683,51 +669,7 @@ export default function Verification() {
         </section>
       </div>
 
-      {preview && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${preview.name} preview`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4"
-        >
-          <div className="flex h-[min(90vh,800px)] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-              <strong className="text-sm text-slate-950">{preview.name}</strong>
-              <div className="flex items-center gap-2">
-                <a
-                  href={preview.url}
-                  download={preview.name}
-                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700"
-                >
-                  Download
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setPreview(null)}
-                  aria-label="Close preview"
-                  autoFocus
-                  className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-            </div>
-            {preview.type.startsWith("image/") ? (
-              <img
-                src={preview.url}
-                alt={preview.name}
-                className="min-h-0 flex-1 object-contain p-3"
-              />
-            ) : (
-              <iframe
-                src={preview.url}
-                title={preview.name}
-                className="min-h-0 flex-1"
-              />
-            )}
-          </div>
-        </div>
-      )}
+      {preview && <PartnerDocumentPreview file={preview} onClose={() => setPreview(null)} />}
     </div>
   );
 }

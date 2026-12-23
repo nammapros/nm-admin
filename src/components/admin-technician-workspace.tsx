@@ -20,11 +20,13 @@ import {
   X,
 } from "lucide-react";
 import { api, base, uploadMultipart, type Row } from "../lib/api";
+import { fetchPartnerDocument, type PartnerDocumentFile } from "../lib/partner-documents";
 import { AdminDataTable, type AdminColumn } from "./admin/admin-data-table";
 import { AdminErrorState } from "./admin/admin-error-state";
 import { AdminPageHeader } from "./admin/admin-page-header";
 import { AdminPagination } from "./admin/admin-pagination";
 import { AdminStatusBadge } from "./admin/admin-status-badge";
+import { PartnerDocumentPreview } from "./partner-document-preview";
 import { AdminPartnerWallet } from "./admin-partner-wallet";
 
 type SupportedService = {
@@ -472,7 +474,13 @@ export function AdminTechnicianWorkspace({ technicianId, canEdit, canViewWallet,
   const photoInput = useRef<HTMLInputElement>(null);
   const documentInput = useRef<HTMLInputElement>(null);
   const [docType, setDocType] = useState<"IDENTITY" | "ADDRESS" | "CERTIFICATION">("IDENTITY");
-  const [previewUrl, setPreviewUrl] = useState("");
+  const [preview, setPreview] = useState<PartnerDocumentFile | null>(null);
+  const [previewBusy, setPreviewBusy] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState("");
+
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview.url);
+  }, [preview]);
 
   // Profile editor state
   const [editForm, setEditForm] = useState<Record<string, unknown>>({});
@@ -690,6 +698,18 @@ export function AdminTechnicianWorkspace({ technicianId, canEdit, canViewWallet,
       setError(e instanceof Error ? e.message : "File upload failed.");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const openPreview = async (doc: TechnicianDoc) => {
+    setPreviewBusy(doc.id);
+    setPreviewError("");
+    try {
+      setPreview(await fetchPartnerDocument(doc.id, doc.kind.replaceAll("_", " ")));
+    } catch (caught) {
+      setPreviewError(caught instanceof Error ? caught.message : "Could not preview this document.");
+    } finally {
+      setPreviewBusy(null);
     }
   };
 
@@ -1541,6 +1561,7 @@ export function AdminTechnicianWorkspace({ technicianId, canEdit, canViewWallet,
                   <div className="border-b border-slate-200 px-5 py-4">
                     <h2 className="text-[16px] font-bold text-slate-900">Document List</h2>
                   </div>
+                  {previewError && <p role="alert" className="border-b border-red-200 bg-red-50 px-5 py-3 text-xs text-red-700">{previewError}</p>}
                   {data.documents.length ? (
                     <div className="divide-y divide-slate-200">
                       {data.documents.map((doc) => (
@@ -1559,11 +1580,12 @@ export function AdminTechnicianWorkspace({ technicianId, canEdit, canViewWallet,
                           <div className="flex flex-wrap gap-2">
                             <button
                               type="button"
-                              onClick={() => setPreviewUrl(resolveUrl(doc.url))}
+                              onClick={() => void openPreview(doc)}
+                              disabled={previewBusy === doc.id}
                               className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                             >
                               <Eye className="h-3.5 w-3.5" />
-                              Preview
+                              {previewBusy === doc.id ? "Opening…" : "Preview"}
                             </button>
                             <a
                               href={resolveUrl(doc.url)}
@@ -1767,22 +1789,7 @@ export function AdminTechnicianWorkspace({ technicianId, canEdit, canViewWallet,
         </div>
       )}
 
-      {/* Document Preview Modal */}
-      {previewUrl && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="flex h-[min(85vh,800px)] w-[min(960px,calc(100vw-2rem))] flex-col rounded-xl bg-white shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
-              <strong className="text-sm font-bold text-slate-900">Document Preview</strong>
-              <button type="button" onClick={() => setPreviewUrl("")} className="rounded-full p-2 text-slate-500 hover:bg-slate-100">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="flex-1 bg-slate-100 p-3">
-              <iframe title="Document Preview" src={previewUrl} className="h-full w-full rounded bg-white" />
-            </div>
-          </div>
-        </div>
-      )}
+      {preview && <PartnerDocumentPreview file={preview} onClose={() => setPreview(null)} />}
     </div>
   );
 }
