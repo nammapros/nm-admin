@@ -1283,6 +1283,26 @@ export function AdminServicesScreen({
     }
   };
 
+  const handleToggleServiceVisibility = async () => {
+    if (!svcForm) return;
+    const nextActive = !svcForm.is_active;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const updated = await api<AdminService>(`/admin/services/${svcForm.id}/`, "PATCH", {
+        is_active: nextActive,
+      });
+      setServices((current) => current.map((service) => service.id === updated.id ? updated : service));
+      setSvcForm((current) => current ? { ...current, is_active: updated.is_active } : current);
+      setNotice(updated.is_active ? "Service is now visible to customers." : "Service is now hidden from customers.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update service visibility.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleServiceImageUpload = async (serviceId: string, file: File, slot: string) => {
     setUploadingSlot(`svc_${slot}`);
     setError("");
@@ -1688,8 +1708,9 @@ export function AdminServicesScreen({
                           type="button"
                           role="switch"
                           aria-checked={svcForm.is_active}
-                          disabled={!canEdit}
-                          onClick={() => setSvcForm({ ...svcForm, is_active: !svcForm.is_active })}
+                          disabled={!canEdit || busy}
+                          onClick={() => void handleToggleServiceVisibility()}
+                          aria-label={svcForm.is_active ? "Hide service from customers" : "Show service to customers"}
                           className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
                             svcForm.is_active ? "bg-[#2c5270]" : "bg-slate-300"
                           }`}
