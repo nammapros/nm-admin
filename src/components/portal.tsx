@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -1364,6 +1364,26 @@ function HomepageBannersManager() {
   const [uploadingBannerId, setUploadingBannerId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [notice, setNotice] = useState("");
+  const editorRef = useRef<HTMLElement | null>(null);
+
+  const startEditing = (banner: BannerRecord) => {
+    setErr("");
+    setNotice("");
+    setEditingId(banner.id);
+    setTitleVal(banner.title);
+    setSubtitleVal(banner.subtitle);
+    setPlacement(banner.placement);
+    setImgUrl(banner.desktop_image_url);
+    setMobileImgUrl(banner.mobile_image_url || "");
+    setTargetUrl(banner.target_url);
+    setSortOrder(banner.sort_order);
+    setIsActive(banner.is_active);
+    requestAnimationFrame(() => {
+      editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      editorRef.current?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+    });
+  };
 
   const loadBanners = useCallback(async () => {
     try {
@@ -1447,6 +1467,7 @@ function HomepageBannersManager() {
       } else {
         await api("/admin/homepage-banners/", "POST", payload);
       }
+      setNotice(editingId ? "Banner updated successfully." : "Banner created successfully.");
       setEditingId(null);
       setPlacement("SPOTLIGHT");
       setTitleVal("");
@@ -1496,17 +1517,7 @@ function HomepageBannersManager() {
                   {b.is_active ? "Active" : "Hidden"}
                 </button>
                 <button
-                  onClick={() => {
-                    setEditingId(b.id);
-                    setTitleVal(b.title);
-                    setSubtitleVal(b.subtitle);
-                    setPlacement(b.placement);
-                    setImgUrl(b.desktop_image_url);
-                    setMobileImgUrl(b.mobile_image_url || "");
-                    setTargetUrl(b.target_url);
-                    setSortOrder(b.sort_order);
-                    setIsActive(b.is_active);
-                  }}
+                  onClick={() => startEditing(b)}
                   className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-700"
                 >
                   Edit
@@ -1527,8 +1538,10 @@ function HomepageBannersManager() {
         </div>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm max-w-xl space-y-4">
+      <section ref={editorRef} className="scroll-mt-24 rounded-xl border border-slate-200 bg-white p-6 shadow-sm max-w-xl space-y-4">
         <h3 className="text-sm font-bold text-slate-900">{editingId ? "Edit Banner" : "Add Homepage Banner"}</h3>
+        {err && <div role="alert" className="rounded-lg bg-red-50 p-3 text-xs text-red-800">{err}</div>}
+        {notice && <div role="status" className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-800">{notice}</div>}
         <div className="space-y-3">
           <input value={titleVal} onChange={(e) => setTitleVal(e.target.value)} placeholder="Banner Title *" className="w-full rounded-lg border border-slate-300 p-2 text-sm" />
           <input value={subtitleVal} onChange={(e) => setSubtitleVal(e.target.value)} placeholder="Subtitle" className="w-full rounded-lg border border-slate-300 p-2 text-sm" />
