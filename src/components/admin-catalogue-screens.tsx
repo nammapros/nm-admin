@@ -118,6 +118,24 @@ export type AdminService = {
   images: AdminServiceImageItem[];
 };
 
+type AdminPage<T> = { count: number; page: number; results?: T[] };
+
+async function fetchAllAdminPages<T>(path: string): Promise<T[]> {
+  const separator = path.includes("?") ? "&" : "?";
+  const rows: T[] = [];
+  let page = 1;
+  let total = Number.POSITIVE_INFINITY;
+  while (rows.length < total) {
+    const response = await api<AdminPage<T>>(`${path}${separator}page=${page}`);
+    const results = response.results ?? [];
+    total = response.count;
+    if (!results.length) break;
+    rows.push(...results);
+    page += 1;
+  }
+  return rows;
+}
+
 function resolveMediaSrc(url?: string | null): string {
   if (!url) return "";
   if (url.startsWith("http://") || url.startsWith("https://")) return url;
@@ -879,12 +897,12 @@ export function AdminServicesScreen({
     setLoading(true);
     setError("");
     try {
-      const [catRes, svcRes] = await Promise.all([
-        api<{ results?: AdminCategory[] }>("/admin/categories/?page_size=200"),
-        api<{ results?: AdminService[] }>("/admin/services/?page_size=500"),
+      const [allCategories, allServices] = await Promise.all([
+        fetchAllAdminPages<AdminCategory>("/admin/categories/"),
+        fetchAllAdminPages<AdminService>("/admin/services/"),
       ]);
-      setCategories(catRes.results ?? []);
-      setServices(svcRes.results ?? []);
+      setCategories(allCategories);
+      setServices(allServices);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load catalog.");
     } finally {
@@ -904,12 +922,12 @@ export function AdminServicesScreen({
   useEffect(() => {
     if (!selectedCategory) return;
     let canceled = false;
-    api<{ results?: AdminService[] }>(`/admin/services/?category_id=${selectedCategory.id}&page_size=500`)
-      .then((res) => {
-        if (canceled || !res?.results) return;
+    fetchAllAdminPages<AdminService>(`/admin/services/?category_id=${selectedCategory.id}`)
+      .then((results) => {
+        if (canceled) return;
         setServices((prev) => {
           const map = new Map(prev.map((s) => [s.id, s]));
-          for (const s of res.results!) {
+          for (const s of results) {
             map.set(s.id, s);
           }
           return Array.from(map.values());
